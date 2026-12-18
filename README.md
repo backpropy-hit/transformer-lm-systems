@@ -1,65 +1,23 @@
-# CS336 Spring 2026 Assignment 2: Systems
+@'
+# transformer-lm-systems
 
-For a full description of the assignment, see the assignment handout at
-[cs336_assignment2_systems.pdf](./cs336_assignment2_systems.pdf)
+Systems-level optimizations for Transformer language models, covering end-to-end GPU benchmarking, FlashAttention-2 (PyTorch and Triton), Distributed Data Parallel (DDP), optimizer state sharding, and Fully Sharded Data Parallel (FSDP).
 
-If you see any issues with the assignment handout or code, please feel free to
-raise a GitHub issue or open a pull request with a fix.
+## Implemented Modules
+
+| File | Description |
+|---|---|
+| `cs336_systems/benchmark.py` | End-to-end `BasicsTransformerLM` benchmarking across model presets (`small`–`2.7B`), precisions (`fp32`/`bf16`/`fp16`), warmup steps, CUDA synchronization, and peak memory tracking. |
+| `cs336_systems/flash_attention.py` | Pure PyTorch FlashAttention-2 reference (`torch.autograd.Function`) with tiled online softmax, causal early-exit, and log-sum-exp recomputation in backward. |
+| `cs336_systems/flash_attention_triton.py` | Triton FlashAttention-2 forward kernel (`@triton.jit`) using block pointers, SRAM tiling, `float32` accumulators, and causal masking, paired with an autograd wrapper. |
+| `cs336_systems/ddp.py` | `DDPIndividualParameters` wrapper with rank-0 parameter/buffer broadcast, post-accumulate gradient hooks for async `all_reduce` overlap, and `SUM` + divide averaging for Gloo/NCCL compatibility. |
+| `cs336_systems/sharded_optimizer.py` | `ShardedOptimizer` wrapper that shards optimizer state round-robin across ranks and broadcasts updated parameters after each step. |
+| `cs336_systems/fsdp.py` | `FSDP` wrapper that shards `Linear`/`Embedding` weights, replicates remaining parameters (e.g., `RMSNorm`), performs `all_gather` in forward/backward hooks and `reduce_scatter` in gradient hooks, and supports `fp32` and `fp16` mixed precision. |
 
 ## Setup
 
-This directory is organized as follows:
-
-- [`./cs336-basics`](./cs336-basics): directory containing a module
-  `cs336_basics` and its associated `pyproject.toml`. This module contains the staff 
-  implementation of the language model from assignment 1. If you want to use your own 
-  implementation, you can replace this directory with your own implementation.
-- [`./cs336_systems`](./cs336_systems): This folder is basically empty! This is the
-  module where you will implement your optimized Transformer language model. 
-  Feel free to take whatever code you need from assignment 1 (in `cs336-basics`) and copy it 
-  over as a starting point. In addition, you will implement distributed training and
-  optimization in this module.
-
-Visually, it should look something like:
-
-``` sh
-.
-├── cs336_basics  # A python module named cs336_basics
-│   ├── __init__.py
-│   └── ... other files in the cs336_basics module, taken from assignment 1 ...
-├── cs336_systems  # TODO(you): code that you'll write for assignment 2 
-│   ├── __init__.py
-│   └── ... TODO(you): any other files or folders you need for assignment 2 ...
-├── README.md
-├── pyproject.toml
-└── ... TODO(you): other files or folders you need for assignment 2 ...
-```
-
-If you would like to use your own implementation of assignment 1, replace the `cs336-basics`
-directory with your own implementation, or edit the outer `pyproject.toml` file to point to your
-own implementation.
-
-0. We use `uv` to manage dependencies. You can verify that the code from the `cs336-basics`
-package is accessible by running:
-
-```sh
-$ uv run python
-Using CPython 3.13.13
-Creating virtual environment at: /path/to/uv/env/dir
-      Built cs336-systems @ file:///path/to/systems/dir
-      Built cs336-basics @ file:///path/to/basics/dir
-Installed 78 packages in 168ms
-Python 3.13.13 (main, Apr  7 2026, 20:49:46) [Clang 22.1.1 ] on linux
-Type "help", "copyright", "credits" or "license" for more information.
->>> import cs336_basics
-...
-```
-
-`uv run` installs dependencies automatically as dictated in the `pyproject.toml` file.
-
-## Submitting
-
-To submit, run `./test_and_make_submission.sh` . This script will install your
-code's dependencies, run tests, and create a gzipped tarball with the output. We
-should be able to unzip your submitted tarball and run
-`./test_and_make_submission.sh` to verify your test results.
+```bash
+git clone [https://github.com/backpropy-hit/transformer-lm-systems.git](https://github.com/backpropy-hit/transformer-lm-systems.git)
+cd transformer-lm-systems
+pip install -q einx einops jaxtyping pytest pytest-timeout
+pip install -q -e ./cs336-basics --no-deps
