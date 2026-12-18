@@ -61,8 +61,8 @@ class FSDP(nn.Module):
             # Register forward/backward hooks
             mod.register_forward_pre_hook(self._make_fwd_pre_hook())
             mod.register_forward_hook(self._make_fwd_post_hook())
-            if isinstance(mod, Linear):
-                mod.register_full_backward_pre_hook(self._make_bwd_pre_hook())
+
+            mod.register_full_backward_pre_hook(self._make_bwd_pre_hook())
             weight.register_post_accumulate_grad_hook(self._make_grad_hook(mod))
 
         # 3. Record replicated (non-sharded) parameters
